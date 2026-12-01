@@ -138,6 +138,33 @@ class ProxyResubscribeTest(unittest.TestCase):
             os.environ.pop("ZENDUO_TOUCH_MAPPING", None)
             self.assertTrue(watch_displays.touch_mapping_on())
 
+    def test_a_failed_restore_is_retried_and_not_recorded_over(self):
+        # The apply that puts a remembered layout back can fail (Mutter busy
+        # mid-hotplug). What is on screen is then Mutter's fallback, and the
+        # settle timer used to record exactly that over the remembered entry.
+        import monitors_xml
+        w = watch_displays.Watcher()
+        w.docked = False
+        w._topology = ("x",)
+        stored = monitors_xml.Configuration([], [], "logical")
+        err = watch_displays.displayctl.DisplayCtlError("ApplyMonitorsConfig failed", 1)
+        with mock.patch.object(watch_displays.monitors_xml, "stored_for", return_value=stored), \
+             mock.patch.object(watch_displays.displayctl, "build_from_stored", return_value=[]), \
+             mock.patch.object(watch_displays.displayctl, "logicals_shape", return_value="a"), \
+             mock.patch.object(watch_displays.monitors_xml, "snapshot") as snap, \
+             mock.patch.object(watch_displays.displayctl, "apply_config", side_effect=err), \
+             mock.patch.object(w, "proxy", return_value=None), \
+             mock.patch.object(w, "schedule"), \
+             mock.patch.object(watch_displays, "log"):
+            snap.return_value.shape.return_value = "b"
+            w._restore_pending = False
+            self.assertFalse(w.restore_remembered(1, {}, [], {}))
+        self.assertTrue(w._restore_pending, "the restore is still owed")
+        with mock.patch.object(watch_displays.monitors_xml, "remember") as remember, \
+             mock.patch.dict(os.environ, {"ZENDUO_REMEMBER_LAYOUT": "1"}):
+            w.record_layout()
+        remember.assert_not_called()
+
     def test_no_subscription_outside_the_daemon(self):
         # --once has no main loop; a handler on its proxy would never fire.
         w = watch_displays.Watcher()

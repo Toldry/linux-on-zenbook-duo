@@ -97,6 +97,20 @@ class BuildConfig(unittest.TestCase):
         rects = [(lm[0], lm[1]) for lm in out]
         self.assertEqual(rects, [(0, 0), (0, 900)])
 
+    def test_a_panel_switched_on_goes_under_the_top_panel_wherever_it_is(self):
+        # The laptop sits to the right of an external; the bottom panel has no
+        # position of its own yet, so it goes against the top panel.
+        current = [logical(1920, 0, 2.0, [TOP], primary=True), logical(0, 0, 1.0, ["HDMI-1"])]
+        out = displayctl.build_config(self.monitors, current, PROPS, [TOP, BOTTOM, "HDMI-1"])
+        where = {lm[5][0][0]: (lm[0], lm[1]) for lm in out}
+        self.assertEqual(where, {TOP: (1920, 0), BOTTOM: (1920, 900), "HDMI-1": (0, 0)})
+
+    def test_the_top_panel_switched_on_goes_above_the_bottom_one(self):
+        current = [logical(0, 0, 2.0, [BOTTOM], primary=True)]
+        out = displayctl.build_config(self.monitors, current, PROPS, [TOP, BOTTOM])
+        where = {lm[5][0][0]: (lm[0], lm[1]) for lm in out}
+        self.assertEqual(where, {TOP: (0, 0), BOTTOM: (0, 900)})
+
     def test_layout_is_translated_back_to_the_origin(self):
         # External-only, with the external living at x=1440 from when a panel
         # sat to its left. Mutter rejects an off-origin layout.
@@ -368,6 +382,42 @@ class FromStored(unittest.TestCase):
         with self.assertRaises(displayctl.DisplayCtlError) as caught:
             displayctl.build_from_stored(stored, self.monitors, PROPS)
         self.assertEqual(caught.exception.code, 2)
+
+    def assert_replayed_as_it_was(self, live):
+        stored = self.stored(live)
+        logicals = displayctl.build_from_stored(stored, self.monitors, PROPS)
+        self.assertEqual(displayctl.logicals_shape(logicals), stored.shape())
+
+    def test_an_external_to_the_left_stays_on_the_left(self):
+        # The panels used to be re-stacked at x=0 unconditionally, so this
+        # came back with the external moved under the laptop, and because
+        # watch-displays replays the entry on every hotplug, it overrode the
+        # layout Mutter had just restored correctly (a user's report,
+        # 2026-12-01: per-combination layouts did not come back).
+        self.assert_replayed_as_it_was([
+            logical(1920, 0, 2.0, [TOP], primary=True),
+            logical(1920, 900, 2.0, [BOTTOM]),
+            logical(0, 0, 1.0, ["HDMI-1"])])
+
+    def test_an_external_above_stays_above(self):
+        self.assert_replayed_as_it_was([
+            logical(240, 1080, 2.0, [TOP], primary=True),
+            logical(240, 1980, 2.0, [BOTTOM]),
+            logical(0, 0, 1.0, ["HDMI-1"], primary=False)])
+
+    def test_panels_side_by_side_stay_side_by_side(self):
+        self.assert_replayed_as_it_was([
+            logical(0, 0, 2.0, [TOP], primary=True),
+            logical(1440, 0, 2.0, [BOTTOM])])
+
+    def test_docked_with_an_external_on_the_left_keeps_it_there(self):
+        live = [logical(1920, 0, 2.0, [TOP], primary=True),
+                logical(1920, 900, 2.0, [BOTTOM]),
+                logical(0, 0, 1.0, ["HDMI-1"])]
+        logicals = displayctl.build_from_stored(self.stored(live), self.monitors,
+                                                PROPS, drop={BOTTOM})
+        where = {lm[5][0][0]: (lm[0], lm[1]) for lm in logicals}
+        self.assertEqual(where, {TOP: (1920, 0), "HDMI-1": (0, 0)})
 
     def test_shape_ignores_the_mode_but_not_the_geometry(self):
         live = [logical(0, 0, 1.0, ["HDMI-1"], primary=True)]

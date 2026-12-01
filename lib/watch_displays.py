@@ -262,7 +262,7 @@ class Watcher:
     def record_layout(self):
         """Remember the settled layout as this monitor set's layout."""
         self._record_timer = 0
-        if not remembering() or self._pending_undock:
+        if not remembering() or self._pending_undock or self._restore_pending:
             return GLib.SOURCE_REMOVE
         if time.monotonic() < self._quiet_until:
             return GLib.SOURCE_REMOVE  # storming: this is not the user's layout
@@ -382,6 +382,10 @@ class Watcher:
         try:
             displayctl.apply_config(self.proxy(), serial, logicals)
         except displayctl.DisplayCtlError as e:
+            # Still owed: until it lands, what is on screen is Mutter's
+            # fallback, and recording that would overwrite the very layout
+            # this is trying to put back.
+            self._restore_pending = True
             log(f"{e} — retrying in {RETRY_SECONDS}s")
             self.schedule(RETRY_SECONDS * 1000)
             return False
@@ -523,7 +527,8 @@ class Watcher:
             self._restore_pending = False
             if self.restore_remembered(serial, monitors, logical_raw, properties):
                 return 0  # MonitorsChanged brings us back for the dock rule
-        self.schedule_record()
+        if not self._restore_pending:
+            self.schedule_record()
 
         if not dock_policy_on():
             # DOCK_POLICY=0 in zenduo.conf: keep running (so the unit stays

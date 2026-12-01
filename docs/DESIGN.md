@@ -133,6 +133,12 @@ Settings (`KNOBS`) and user features (`FEATURES`) are defined in
   run in name only: `displayctl.run` stripped the flag before the `layout`
   verbs could see it, so `duo layout laptop --dry-run` applied the layout
   (2026-09-12). Tested now by dispatching the flag, not by trusting it.
+- A "restore" that rebuilds a layout instead of replaying it is a re-assert.
+  `build_config` stacked the panels at x=0 whatever the reference said, so
+  every remembered layout with a monitor left of or above the laptop came
+  back with that monitor under it — applied by watch-displays right after
+  Mutter had restored the right one, on every hotplug (2026-12-01). Positions
+  in the reference are kept now; only a monitor without one is placed.
 
 ## Graduation protocol
 

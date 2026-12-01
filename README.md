@@ -186,6 +186,11 @@ remembered layout. While docked, the bottom panel is kept in it as it was
 last time it was on, so docking never erases the stacked layout you use
 without the keyboard on the panel.
 
+Each set of monitors keeps its own arrangement: an external to the left of,
+above or to the right of the laptop, or the panels side by side, comes back
+exactly where you put it. The same monitor on another port (HDMI-1 or a USB-C
+`DP-2`) is a different set to GNOME, so it is arranged once per port.
+
 Two things are deliberately not remembered: a layout you nudged with
 `duo top/bottom/both/toggle` or the second-screen key, because those lapse at
 the next dock change by design, and anything applied while the daemon is

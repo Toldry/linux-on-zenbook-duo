@@ -269,10 +269,13 @@ def build_config(monitors, logical_monitors, properties, want,
     """Build the ApplyMonitorsConfig logical-monitor list enabling exactly
     the connectors in `want`.
 
-    Internal panels are stacked top-to-bottom at x=0. External monitors keep
-    the position they already had (so a desk arrangement survives every
-    dock/undock), unless that position would collide with the new internal
-    stack — then they are appended below it.
+    Every monitor keeps the position the reference gives it, panels and
+    externals alike, so a remembered arrangement (an external to the left of
+    or above the laptop, the panels side by side) is replayed as it was and a
+    desk arrangement survives every dock/undock. A panel with no position in
+    the reference goes directly under the top panel (or above the bottom
+    one); an external with none, or whose old spot now collides with the
+    panels, is appended below everything.
 
     Two rules Mutter enforces on the result, both of which it rejects outright:
     the layout must start at the origin, and every monitor must be adjacent to
@@ -301,54 +304,89 @@ def build_config(monitors, logical_monitors, properties, want,
                          if layout.get(c) and layout[c]["primary"]), None)
     primary_connector = prev_primary or want[0]
 
-    placed = []      # (x, y, w, h) rectangles already committed
-    logicals = []
-    y = 0
-    for connector in [c for c in want if c in internal]:
-        mon = monitors[connector]
-        mode = pick_mode(mon, prefer_modes.get(connector))
+    def geometry(connector):
+        mode = pick_mode(monitors[connector], prefer_modes.get(connector))
         prev = layout.get(connector)
         scale = prev["scale"] if prev else mode["preferred_scale"]
         transform = prev["transform"] if prev else 0
         w, h = logical_size(mode, scale, layout_mode, transform)
-        logicals.append((0, y, scale, transform, connector == primary_connector,
-                         [(connector, mode["id"], {})]))
-        placed.append((0, y, w, h))
-        y += h
+        return mode, prev, scale, transform, w, h
 
-    for connector in [c for c in want if c not in internal]:
-        mon = monitors[connector]
-        mode = pick_mode(mon, prefer_modes.get(connector))
-        prev = layout.get(connector)
-        scale = prev["scale"] if prev else mode["preferred_scale"]
-        transform = prev["transform"] if prev else 0
-        w, h = logical_size(mode, scale, layout_mode, transform)
-        x = prev["x"] if prev else 0
-        ext_y = prev["y"] if prev else y
-        if any(overlaps((x, ext_y, w, h), r) for r in placed):
-            x, ext_y = 0, y  # its old spot now collides with the panel stack
-            y += h
-        logicals.append((x, ext_y, scale, transform, connector == primary_connector,
+    # Every monitor goes back where the reference had it. Only a monitor with
+    # no position there (a panel being switched on), or whose old spot now
+    # collides, is placed by rule. Stacking the panels at x=0 unconditionally
+    # is what made a remembered layout with a monitor to the LEFT of or ABOVE
+    # the laptop come back with that monitor moved underneath it: Mutter
+    # restored the user's layout on hotplug and watch-displays, "restoring"
+    # the same entry, applied the restacked version over it a moment later.
+    rects = {}       # connector -> (x, y, w, h)
+    chosen = {}      # connector -> (mode, scale, transform)
+    panels = [c for c in want if c in internal]
+    externals = [c for c in want if c not in internal]
+
+    def collides(rect, against):
+        return any(overlaps(rect, rects[c]) for c in against)
+
+    # Panels first: they are bolted together, so they outrank externals.
+    unplaced = []
+    for connector in panels:
+        mode, prev, scale, transform, w, h = geometry(connector)
+        chosen[connector] = (mode, scale, transform)
+        rect = (prev["x"], prev["y"], w, h) if prev else None
+        if rect is None or collides(rect, rects):
+            unplaced.append((connector, w, h))
+        else:
+            rects[connector] = rect
+    for connector, w, h in unplaced:
+        # Physically the bottom panel is under the top one, so a panel with no
+        # usable position goes against the other panel: below the panel that
+        # precedes it in `internal`, or above the one that follows it.
+        rank = internal.index(connector)
+        above = next((c for c in reversed(internal[:rank]) if c in rects), None)
+        below = next((c for c in internal[rank + 1:] if c in rects), None)
+        if above is not None:
+            ax, ay, _aw, ah = rects[above]
+            rect = (ax, ay + ah, w, h)
+        elif below is not None:
+            bx, by, _bw, _bh = rects[below]
+            rect = (bx, by - h, w, h)
+        else:
+            rect = (0, 0, w, h)
+        if collides(rect, rects):
+            rect = (0, max(r[1] + r[3] for r in rects.values()), w, h)
+        rects[connector] = rect
+
+    for connector in externals:
+        mode, prev, scale, transform, w, h = geometry(connector)
+        chosen[connector] = (mode, scale, transform)
+        rect = (prev["x"], prev["y"], w, h) if prev else None
+        if rect is None or collides(rect, rects):
+            # No position, or its old spot is now taken: below everything.
+            left = min((r[0] for r in rects.values()), default=0)
+            bottom = max((r[1] + r[3] for r in rects.values()), default=0)
+            rect = (left, bottom, w, h)
+        rects[connector] = rect
+
+    order = panels + externals
+    placed = [rects[c] for c in order]
+    logicals = []
+    for connector in order:
+        mode, scale, transform = chosen[connector]
+        x, y, _w, _h = rects[connector]
+        logicals.append((x, y, scale, transform, connector == primary_connector,
                          [(connector, mode["id"], {})]))
-        placed.append((x, ext_y, w, h))
 
     if not contiguous(placed):
-        # A preserved external position left a hole. Relative placement cannot
+        # A preserved position left a hole. Relative placement cannot
         # be salvaged in general, so fall back to the one arrangement that is
         # always valid: everything stacked at x=0, in `want` order.
         logicals = []
         y = 0
-        for connector in ([c for c in want if c in internal]
-                          + [c for c in want if c not in internal]):
-            mon = monitors[connector]
-            mode = pick_mode(mon, prefer_modes.get(connector))
-            prev = layout.get(connector)
-            scale = prev["scale"] if prev else mode["preferred_scale"]
-            transform = prev["transform"] if prev else 0
-            _w, h = logical_size(mode, scale, layout_mode, transform)
+        for connector in order:
+            mode, scale, transform = chosen[connector]
             logicals.append((0, y, scale, transform, connector == primary_connector,
                              [(connector, mode["id"], {})]))
-            y += h
+            y += rects[connector][3]
 
     # Mutter refuses any layout whose top-left corner is not the origin
     # ("Logical monitors positions are offset"). Externals keep the coordinates
@@ -486,8 +524,8 @@ def build_from_stored(config, monitors, properties, drop=()):
     A mirrored layout is replayed verbatim, since build_config models one
     logical monitor per connector and would un-mirror it. Everything else goes
     through build_config with the remembered layout as its reference, which
-    re-stacks the internal panels, leaves each external where it was, and
-    repairs origin and adjacency if dropping a panel stranded something.
+    leaves every monitor where it was remembered, and repairs origin and
+    adjacency if dropping a panel stranded something.
     """
     want = [c for c in config.enabled_connectors()
             if c in monitors and c not in drop]
