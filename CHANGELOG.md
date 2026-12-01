@@ -4,6 +4,19 @@ Every release of linux-on-zenbook-duo, newest first. CI writes this file from
 [`changelog.d/`](changelog.d/README.md) after each merge; do not edit it by
 hand. `duo version` prints the release you have.
 
+## 0.16.1 — 2026-12-01
+
+### Fixes
+
+- a remembered layout with a monitor to the left of or above the laptop
+  (or the two panels side by side) now comes back as you arranged it.
+  watch-displays rebuilt every remembered layout with the panels stacked at
+  the left edge, so on each hotplug it moved such a monitor under the laptop
+  right after GNOME had restored it correctly, and then remembered that.
+  A restore that fails is retried instead of recording GNOME's fallback over
+  the remembered layout. Tested against the layout maths; not yet run on the
+  laptop
+
 ## 0.16.0 — 2026-11-25
 
 ### The keyboard light starts off on Bluetooth and dims over time
