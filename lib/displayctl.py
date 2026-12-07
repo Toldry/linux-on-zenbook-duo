@@ -901,10 +901,11 @@ def ensure_backlights_bound(bus):
 
     Re-applying changes nothing on screen, but Mutter binds the backlights
     again while every panel is already lit, and then finds each one's own.
+    True when it had to: the caller then knows the panel's level drifted.
     """
     wrong = misbound_panels(bus)
     if not wrong:
-        return
+        return False
     print(f"displayctl: Mutter's slider for {', '.join(wrong)} is not driving that "
           f"panel's own backlight — re-applying the current layout so it looks again",
           file=sys.stderr)
@@ -915,6 +916,7 @@ def ensure_backlights_bound(bus):
     if wrong:
         raise DisplayCtlError(f"Mutter still drives the slider for {', '.join(wrong)} "
                               f"into another panel's backlight", 1)
+    return True
 
 
 def cmd_brightness(args):
@@ -937,7 +939,12 @@ def cmd_brightness(args):
     if args[0] in ("match", "check"):
         # Both run when the bottom panel has just come on, which is exactly
         # when Mutter may have tied its slider to the top panel's device.
-        ensure_backlights_bound(bus)
+        # While it was tied, every key press and slider move went to the top
+        # panel only, so the bottom one is at a stale level: a check that had
+        # to rebind matches it too, or the panels stay apart for good (GNOME
+        # 50 scales each panel's own level by the slider).
+        if ensure_backlights_bound(bus) and args[0] == "check":
+            args = ["match"]
     serial, lights = _read_backlights(bus)
     if args[0] in ("match", "check") and BOTTOM not in {
             light["connector"] for light in _active_panels(lights)}:

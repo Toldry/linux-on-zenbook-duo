@@ -102,6 +102,11 @@ DEBOUNCE_SAMPLES = 2      # 2 s of agreement before a dock/undock counts
 COALESCE_MS = 300         # Mutter emits MonitorsChanged several times per change
 RESUME_SETTLE_SECONDS = 3  # let USB re-enumerate and Mutter finish restoring
 RETRY_SECONDS = 5
+# How often a monitor change or a resume may re-check the brightness slider of
+# a bottom panel that stayed lit. The check re-applies the layout when it finds
+# the slider tied to the top panel, and that MonitorsChanged must not start the
+# next check.
+BACKLIGHT_RECHECK_SECONDS = 10
 # How long the layout has to hold still before it counts as the user's choice.
 # Long enough to coalesce a dock transition (which applies twice) and GNOME
 # Settings' preview-then-confirm, short enough that closing the lid and
@@ -156,6 +161,8 @@ class Watcher:
         self._announced_policy_off = False
         self._pending_undock = False  # an undock edge still owing the bottom panel
         self._bottom_lit = None  # was eDP-2 on at the last converge (None: not seen)
+        self._recheck_backlight = False  # a monitor change or resume since the last converge
+        self._last_recheck = None        # monotonic time of the last such re-check
         self._topology = None   # the set of connected monitors, as a config key
         self._restore_pending = True   # check the remembered layout once per set
         self._record_timer = 0
@@ -221,8 +228,9 @@ class Watcher:
         it while the panel is still switching on and can fall back to the
         top panel's device (user report, 2026-11-16, external monitor
         connected; `duo layout extend` re-applying the same layout fixed it).
-        `match=False` is for a panel that was already lit when the daemon
-        started: check the binding, leave its level alone.
+        `match=False` is for a panel that was already lit: check the binding
+        and leave its level alone, unless the binding was wrong, in which case
+        the level is stale and `brightness check` matches it as well.
         """
         verb = "match" if match else "check"
         script = f'"$0" brightness {verb} || {{ sleep 1; "$0" brightness {verb}; }}'
@@ -245,9 +253,23 @@ class Watcher:
         moment Mutter can tie its slider to the top panel's backlight. Off to
         on also matches its level to the top panel's; already on when the
         daemon starts (a login) only checks, so a level the user chose stays.
+        A monitor change or a resume with the panel still lit checks again,
+        at most every BACKLIGHT_RECHECK_SECONDS.
         """
+        recheck, self._recheck_backlight = self._recheck_backlight, False
         if lit and self._bottom_lit is not True:
             self.sync_bottom_backlight(match=self._bottom_lit is False)
+        elif lit and recheck:
+            # Still lit, but Mutter binds every panel's backlight again on each
+            # monitor change and on resume, and the bottom panel can be caught
+            # mid-switch then too: its slider lands on intel_backlight, the
+            # brightness keys move the top panel alone, and the panels drift
+            # apart with nothing switched on to trigger the check above.
+            now = time.monotonic()
+            if (self._last_recheck is None
+                    or now - self._last_recheck >= BACKLIGHT_RECHECK_SECONDS):
+                self._last_recheck = now
+                self.sync_bottom_backlight(match=False)
         self._bottom_lit = lit
 
     def schedule_record(self):
@@ -419,6 +441,7 @@ class Watcher:
 
     def on_monitors_changed(self, _proxy, _sender, signal_name, _params):
         if signal_name == "MonitorsChanged":
+            self._recheck_backlight = True
             self.schedule()
 
     def on_prepare_for_sleep(self, _conn, _sender, _path, _iface, _sig, params):
@@ -436,6 +459,7 @@ class Watcher:
         # Mutter re-reads monitors.xml on resume; if it fell back instead (a
         # refused or stale stored config) the remembered layout is put back.
         self._restore_pending = True
+        self._recheck_backlight = True
         self._raw, self._streak = None, 0
         self._resume_deadline = time.monotonic() + RESUME_SETTLE_SECONDS
         self.schedule(0)

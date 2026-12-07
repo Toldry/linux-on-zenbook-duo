@@ -88,6 +88,31 @@ class ProxyResubscribeTest(unittest.TestCase):
             w.note_bottom_panel(True)    # undocked, or a monitor plugged in
         self.assertEqual(verbs, [False, True])
 
+    def test_a_monitor_change_or_resume_rechecks_a_panel_that_stayed_lit(self):
+        # Mutter binds the backlights again on every monitor change and on
+        # resume, so a panel lit throughout can lose its slider too; the
+        # check's own re-apply must not start another one straight away.
+        w = watch_displays.Watcher()
+        verbs = []
+        clock = [100.0]
+        with mock.patch.object(w, "sync_bottom_backlight",
+                               lambda match=True: verbs.append(match)), \
+             mock.patch.object(watch_displays.time, "monotonic", lambda: clock[0]):
+            w.note_bottom_panel(True)                     # login: check
+            w.note_bottom_panel(True)                     # a poll: nothing
+            w.on_monitors_changed(None, None, "MonitorsChanged", None)
+            w.note_bottom_panel(True)                     # recheck
+            clock[0] += 1
+            w.on_monitors_changed(None, None, "MonitorsChanged", None)
+            w.note_bottom_panel(True)                     # the check's re-apply: quiet
+            clock[0] += watch_displays.BACKLIGHT_RECHECK_SECONDS
+            w._recheck_backlight = True                   # as a resume sets it
+            w.note_bottom_panel(True)                     # recheck
+            w.on_monitors_changed(None, None, "MonitorsChanged", None)
+            w.note_bottom_panel(False)                    # docked: nothing
+            w.note_bottom_panel(True)                     # undocked: match
+        self.assertEqual(verbs, [False, False, False, True])
+
     def test_check_has_no_sysfs_fallback_and_match_keeps_it(self):
         scripts = []
 

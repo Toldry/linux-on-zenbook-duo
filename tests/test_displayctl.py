@@ -471,6 +471,39 @@ class BrightnessStep(unittest.TestCase):
     def test_rejects_anything_but_up_or_down(self):
         self.assertEqual(displayctl.run(["brightness", "sideways"]), 64)
 
+    def run_brightness(self, verb, rebound):
+        """`brightness <verb>` against a fake Mutter: the SetBacklight calls."""
+        calls = []
+
+        class FakeBus:
+            def call_sync(self, _name, _path, _iface, method, args, *_rest):
+                calls.append((method, args))
+
+        fake_gio = mock.Mock()
+        fake_gio.bus_get_sync.return_value = FakeBus()
+        fake_glib = mock.Mock()
+        fake_glib.Variant = lambda _signature, value: value
+        lights = [self.light(TOP, 160), self.light(BOTTOM, 255, high=255)]
+        with mock.patch.object(displayctl, "HAVE_GI", True), \
+             mock.patch.object(displayctl, "Gio", fake_gio), \
+             mock.patch.object(displayctl, "GLib", fake_glib), \
+             mock.patch.object(displayctl, "ensure_backlights_bound",
+                               return_value=rebound), \
+             mock.patch.object(displayctl, "_read_backlights",
+                               return_value=(3, lights)):
+            self.assertEqual(displayctl.cmd_brightness([verb]), 0)
+        return [args for (method, args) in calls if method == "SetBacklight"]
+
+    def test_check_leaves_a_correctly_bound_panel_alone(self):
+        self.assertEqual(self.run_brightness("check", rebound=False), [])
+
+    def test_check_matches_a_panel_whose_slider_was_tied_elsewhere(self):
+        # Tied to intel_backlight, every key press moved the top panel only
+        # and the bottom one stayed at full: 40% against 100% in a user's
+        # doctor report (2026-12-07, after resumes with the panel lit).
+        self.assertEqual(self.run_brightness("check", rebound=True),
+                         [(3, TOP, 160), (3, BOTTOM, 102)])
+
 
 class BacklightBinding(unittest.TestCase):
     """Is Mutter's slider for a panel driving that panel's own device?"""
