@@ -30,7 +30,7 @@ What the machine does under Windows, whether it does it here, and how.
 | Fn-row: keyboard backlight cycle | `watch-fn` → `duo kb-backlight` | ✅ |
 | Fn-row: volume, mute | native consumer-page usages | ✅ |
 | Fn-row: Fn-lock (Fn+Esc) | `watch-fn` → `duo fn-lock toggle` sends `5a d0 4e <1/0>` as MyASUS does, with a "Fn lock on/off" popup; remembered and re-sent after re-init | 🧪 2026-10-31, from a Windows capture; not yet run on Linux |
-| Fn-row: mic mute (F9), emoji (F11) | `watch-fn` → `wpctl set-mute … toggle` then the key's LED (`duo mic-led`, `5a d0 7c`), `ibus emoji` | keycaps ✅ 2026-10-31 (Windows capture); LED 🧪 not yet run on Linux |
+| Fn-row: mic mute (F9), emoji (F11) | `watch-fn` → `wpctl set-mute … toggle` then the key's LED (`duo mic-led`, `5a d0 7c`), `ibus emoji`; with `F11_TOUCHPAD=1`, F11 toggles the touchpad instead (`duo touchpad toggle`, Extras tab) | keycaps ✅ 2026-10-31 (Windows capture); LED 🧪 not yet run on Linux |
 | Fn-row: F7 (types Super+P) | opens a terminal: `duo hotkeys apply` moves Super+P from GNOME's switcher to `duo super-p`, which opens the terminal when watch-fn saw F7's Super+P (P within 30 ms of Super) and GNOME's switcher for a typed one (`F7_TERMINAL`) | 🧪 the gap measured on Bluetooth 2026-11-09; docked **VERIFY-ON-HW** |
 | Fn-row: F8 (`5a 9c`): Windows swaps the windows between the panels | `F8_DARK_MODE=0`: `duo swap-screens` asks the `duo@zenduo.github.io` GNOME Shell extension to move every window to the other panel; the default, `1`, toggles dark mode instead (Extras tab) | 🧪 2026-10-31, Windows behaviour reported by the owner; not yet run on GNOME |
 | Fn-row: F12, MyASUS (`5a 86`) | `watch-fn` opens and closes the duo window, `duo gui --toggle` (`F12_GUI`) | 🧪 2026-10-30; code ✅ 2026-10-31 (Windows capture) |
@@ -71,4 +71,4 @@ What the machine does under Windows, whether it does it here, and how.
 | NPU | — | ✖ |
 | BIOS updates | MyASUS or EZ-Flash from USB; never from Linux | ✖ by design |
 | A settings app | `duo`: the screen, with every feature, knob, check and log (`duo-cli features` / `duo-cli config` underneath) | 🧪 2026-09-17 |
-| A settings window | `duo gui` (F12, or Zenbook Duo in the app grid): GTK 4 + libadwaita over the same model as the screen; laid out like MyASUS (sidebar, Device Settings' three tabs, a card per setting), with what is not done here shown greyed and why; what Windows does not do (F7 terminal, F8 dark mode) sits on Settings → Extras | 🧪 2026-10-30, run under a virtual display, not yet on hardware |
+| A settings window | `duo gui` (F12, or Zenbook Duo in the app grid): GTK 4 + libadwaita over the same model as the screen; laid out like MyASUS (sidebar, Device Settings' three tabs, a card per setting), with what is not done here shown greyed and why; what Windows does not do (F7 terminal, F8 dark mode, F11 touchpad) sits on Settings → Extras | 🧪 2026-10-30, run under a virtual display, not yet on hardware |

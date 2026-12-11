@@ -123,7 +123,7 @@ class Knobs(unittest.TestCase):
     def test_what_windows_does_not_do_is_on_its_own_tab(self):
         k = dm.KNOB_BY_KEY
         self.assertEqual({key for key in k if dg.knob_page(k[key]) == "extras"},
-                         {"F7_TERMINAL", "F8_DARK_MODE"})
+                         {"F7_TERMINAL", "F8_DARK_MODE", "F11_TOUCHPAD"})
         self.assertEqual(dg.knob_page(k["F12_GUI"]), "device")
         self.assertEqual(dg.page_target("extras"), ("settings", "extras"))
 

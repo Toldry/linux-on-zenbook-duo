@@ -94,6 +94,11 @@ F7_TERMINAL=1
 # (`duo swap-screens`, through a GNOME Shell extension the installer adds).
 F8_DARK_MODE=1
 
+# F11 turns the touchpad on and off, as Settings → Mouse & Touchpad does,
+# with a popup. Read by watch-fn. 0 = what F11 does under Windows: the emoji
+# picker.
+F11_TOUCHPAD=0
+
 # F12 (the MyASUS key) opens the duo window, and closes it again when it is
 # the focused window. Read by watch-fn; `duo gui` opens the window by hand.
 F12_GUI=1

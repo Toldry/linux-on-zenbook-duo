@@ -34,6 +34,7 @@ let
     "ZENDUO_LOGIN_SCREEN_LAYOUT=${bool01 cfg.loginScreenLayout}"
     "ZENDUO_TOUCH_MAPPING=${bool01 cfg.touchMapping}"
     "ZENDUO_F8_DARK_MODE=${bool01 cfg.f8DarkMode}"
+    "ZENDUO_F11_TOUCHPAD=${bool01 cfg.f11Touchpad}"
     "ZENDUO_F12_GUI=${bool01 cfg.f12Gui}"
   ];
 
@@ -72,6 +73,7 @@ let
     TOUCH_MAPPING=${bool01 cfg.touchMapping}
     F7_TERMINAL=${bool01 cfg.f7Terminal}
     F8_DARK_MODE=${bool01 cfg.f8DarkMode}
+    F11_TOUCHPAD=${bool01 cfg.f11Touchpad}
     F12_GUI=${bool01 cfg.f12Gui}
   '';
 in
@@ -236,6 +238,12 @@ in
       type = lib.types.bool;
       default = true;
       description = "F8 toggles light/dark style. Off: F8 swaps the windows between the panels, as under Windows (needs swapScreens). Read by watchFn.";
+    };
+
+    f11Touchpad = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "F11 turns the touchpad on and off (GNOME's send-events setting), with a popup. Off: F11 opens the emoji picker, as under Windows. Read by watchFn.";
     };
 
     f12Gui = lib.mkOption {

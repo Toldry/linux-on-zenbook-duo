@@ -217,8 +217,8 @@ FN_KEYS = ((False, "Locked Fn key", "F1–F12 do the printed hotkey: volume, bri
 # for parity.
 EXTRAS = ("Not what Windows does",
           "Keys given a job of their own. Switched off, they do what they do under "
-          "Windows: F7 brings up GNOME's display switcher, as Win+P does, and F8 swaps "
-          "the windows between the two screens.")
+          "Windows: F7 brings up GNOME's display switcher, as Win+P does, F8 swaps "
+          "the windows between the two screens, and F11 opens the emoji picker.")
 
 # The Screens page's knob groups, in the order shown: (title, description).
 KNOB_GROUPS = (
@@ -251,6 +251,9 @@ KNOB_TEXT = {
                      "Light and dark style, as Settings → Appearance switches it. Off, F8 "
                      "swaps the windows between the screens, as under Windows (from the next "
                      "login after installing)."),
+    "F11_TOUCHPAD": (EXTRAS[0], "F11 turns the touchpad on and off",
+                     "Instead of the emoji picker. The same switch as Settings → Mouse & "
+                     "Touchpad, with a popup saying which way it went."),
     "F12_GUI": ("Device", "F12 opens this window", ""),
     "BACKLIGHT_SOURCE": ("Brightness", "Brightness is copied from",
                          "The screen the other one follows; intel_backlight is the top screen."),

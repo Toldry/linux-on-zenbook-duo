@@ -121,6 +121,8 @@ KNOBS = [
     Knob("F7_TERMINAL", "bool", "F7 opens a terminal instead of GNOME's display switcher; applied by duo hotkeys apply"),
     Knob("F8_DARK_MODE", "bool", "F8 toggles dark mode; 0 swaps the windows between the panels, as under Windows",
          daemon="watch-fn"),
+    Knob("F11_TOUCHPAD", "bool", "F11 turns the touchpad on and off instead of opening the emoji picker",
+         daemon="watch-fn"),
     Knob("F12_GUI", "bool", "F12 (the MyASUS key) opens and closes the duo window", daemon="watch-fn"),
 ]
 

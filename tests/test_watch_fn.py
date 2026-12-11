@@ -71,9 +71,18 @@ class FnRow(unittest.TestCase):
                                      [watch_fn.DUO, "mic-led", "on"]])
 
     def test_emoji_raises_the_ibus_picker(self):
+        from unittest import mock
         d = Recorder()
-        d.dispatch(0x7E, "emoji")
+        with mock.patch.dict(os.environ, {"ZENDUO_F11_TOUCHPAD": "0"}):
+            d.dispatch(0x7E, "emoji")
         self.assertEqual(d.spawned, [["ibus", "emoji"]])
+
+    def test_f11_touchpad_toggles_the_touchpad_instead(self):
+        from unittest import mock
+        d = Recorder()
+        with mock.patch.dict(os.environ, {"ZENDUO_F11_TOUCHPAD": "1"}):
+            d.dispatch(0x7E, "emoji")
+        self.assertEqual(d.spawned, [[watch_fn.DUO, "touchpad", "toggle"]])
 
     def test_f8_is_9c(self):
         # 2026-10-30, fn-probe: three bare F8 presses, three `5a 9c`.

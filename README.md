@@ -131,6 +131,7 @@ Knobs live in `~/.config/zenduo/zenduo.conf` ([annotated example](config/zenduo.
 | `LOGIN_SCREEN_LAYOUT` | `1` | Give the GDM greeter the same layouts, so the password prompt is on the monitor you were using |
 | `F7_TERMINAL` | `1` | F7 (which types Super+P) opens a terminal instead of GNOME's display switcher; a Super+P typed by hand still opens the switcher |
 | `F8_DARK_MODE` | `1` | F8 toggles dark mode; `0` swaps the windows between the panels, as under Windows (`duo swap-screens`, a GNOME Shell extension) |
+| `F11_TOUCHPAD` | `0` | F11 turns the touchpad on and off (`duo touchpad toggle`) instead of opening the emoji picker |
 | `F12_GUI` | `1` | F12 (the MyASUS key) opens the duo window, and closes it when it is focused |
 
 System-level features are flags on the installer, so they can be switched
@@ -303,6 +304,7 @@ duo config [get K|set K V] the knobs in ~/.config/zenduo/zenduo.conf
 duo gui [--toggle]         the window (F12); --toggle closes it when it is focused
 duo theme [toggle]         light or dark style (F8)
 duo terminal               open the default terminal (F7)
+duo touchpad [toggle]      touchpad on or off (F11 with F11_TOUCHPAD=1)
 duo top|bottom|both        enable that panel set (refuses to disable everything);
                            pauses the dock policy until the keyboard docks/undocks
 duo toggle                 bottom panel on <-> off, leaving every other output alone

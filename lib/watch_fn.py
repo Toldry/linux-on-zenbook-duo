@@ -22,7 +22,8 @@ This daemon closes the loop:
       fn-lock        -> `duo fn-lock toggle`: the F-row swap is host state
       fan-profile    -> `duo fan-profile next`: the BIOS fan mode, in MyASUS's
                         order, with its popup (Fn+F)
-      emoji          -> `ibus emoji` (the picker GNOME's Ctrl+; opens)
+      emoji          -> `ibus emoji` (the picker GNOME's Ctrl+; opens), or
+                        `duo touchpad toggle` with F11_TOUCHPAD=1
       split-screen   -> `duo theme toggle` (F8_DARK_MODE=1), else `duo swap-screens`
                         as Windows does (bare F8)
       myasus         -> `duo gui --toggle`, the duo window (bare F12)
@@ -331,6 +332,11 @@ class Dispatcher:
             self.run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"])
             self.spawn([DUO, "mic-led", "on" if self.mic_muted() else "off"])
         elif action == "emoji":
+            if os.environ.get("ZENDUO_F11_TOUCHPAD", "0") == "1":
+                # This project's own extra (Settings → Extras): the touchpad
+                # on/off, as GNOME's Mouse & Touchpad switch sets it.
+                self.spawn([DUO, "touchpad", "toggle"])
+                return
             # IBus ships the picker GNOME's Ctrl+; opens; `ibus emoji` raises
             # it. The unit sees WAYLAND_DISPLAY through the session's imported
             # environment, same as gdbus does for brightness.
