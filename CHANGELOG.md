@@ -4,6 +4,15 @@ Every release of linux-on-zenbook-duo, newest first. CI writes this file from
 [`changelog.d/`](changelog.d/README.md) after each merge; do not edit it by
 hand. `duo version` prints the release you have.
 
+## 0.17.0 — 2026-12-11
+
+### F11 can turn the touchpad on and off
+
+- a new switch on Settings → Extras makes F11 turn the touchpad on and off,
+  with a popup, instead of opening the emoji picker (`F11_TOUCHPAD`, off by
+  default; `duo touchpad toggle` by hand). It is the same setting as GNOME's
+  Mouse & Touchpad switch. Not yet run on the laptop
+
 ## 0.16.2 — 2026-12-07
 
 ### The bottom screen keeps up with the top one after a resume
