@@ -909,14 +909,24 @@ def ensure_backlights_bound(bus):
     print(f"displayctl: Mutter's slider for {', '.join(wrong)} is not driving that "
           f"panel's own backlight — re-applying the current layout so it looks again",
           file=sys.stderr)
-    p = proxy()
-    serial, monitors_raw, logical_raw, _properties = get_state(p)
-    apply_config(p, serial, current_logicals(parse_monitors(monitors_raw), logical_raw))
+    reapply_current()
     wrong = misbound_panels(bus)
     if wrong:
         raise DisplayCtlError(f"Mutter still drives the slider for {', '.join(wrong)} "
                               f"into another panel's backlight", 1)
     return True
+
+
+def reapply_current():
+    """Apply the layout on screen again, unchanged.
+
+    Nothing moves, but Mutter rebuilds its monitors and emits monitors-changed,
+    and two things are redone on it: Mutter binds each panel's backlight, and
+    GNOME Shell builds its brightness scales from scratch.
+    """
+    p = proxy()
+    serial, monitors_raw, logical_raw, _properties = get_state(p)
+    apply_config(p, serial, current_logicals(parse_monitors(monitors_raw), logical_raw))
 
 
 def cmd_brightness(args):
@@ -963,6 +973,22 @@ def cmd_brightness(args):
                           Gio.DBusCallFlags.NONE, -1, None)
         except GLib.Error as e:
             raise DisplayCtlError(f"SetBacklight {connector} failed: {e.message}", 1)
+    if args[0] == "match":
+        # Equal levels are not enough on their own. GNOME Shell keeps a scale
+        # per panel and a ratio between them (scaleFactor in
+        # js/misc/brightnessManager.js, gnome-50 branch, read 2026-12-12), and
+        # it works those ratios out only when its monitors change or the user
+        # drags one panel's own slider: a SetBacklight moves the panel and
+        # leaves the old ratio in place. The next brightness key multiplies
+        # the old ratio back in, and a panel that had no scale (not yet active
+        # when the Shell last looked) is not moved by the keys at all. User
+        # report 2026-12-07 and 2026-12-12: the bottom panel stayed at 100%
+        # and then at 90% through dozens of key presses. Re-applying the same
+        # layout makes the Shell build its scales again from two equal panels
+        # (VERIFY-ON-HW that an unchanged ApplyMonitorsConfig emits
+        # monitors-changed; the rebind above relies on the same thing).
+        reapply_current()
+        ensure_backlights_bound(bus)
     return 0
 
 

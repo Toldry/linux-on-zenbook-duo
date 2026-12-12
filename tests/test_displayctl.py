@@ -471,9 +471,10 @@ class BrightnessStep(unittest.TestCase):
     def test_rejects_anything_but_up_or_down(self):
         self.assertEqual(displayctl.run(["brightness", "sideways"]), 64)
 
-    def run_brightness(self, verb, rebound):
+    def run_brightness(self, verb, rebound, reapplied=None):
         """`brightness <verb>` against a fake Mutter: the SetBacklight calls."""
         calls = []
+        reapplied = [] if reapplied is None else reapplied
 
         class FakeBus:
             def call_sync(self, _name, _path, _iface, method, args, *_rest):
@@ -489,10 +490,27 @@ class BrightnessStep(unittest.TestCase):
              mock.patch.object(displayctl, "GLib", fake_glib), \
              mock.patch.object(displayctl, "ensure_backlights_bound",
                                return_value=rebound), \
+             mock.patch.object(displayctl, "reapply_current",
+                               lambda: reapplied.append(len(calls))), \
              mock.patch.object(displayctl, "_read_backlights",
                                return_value=(3, lights)):
             self.assertEqual(displayctl.cmd_brightness([verb]), 0)
         return [args for (method, args) in calls if method == "SetBacklight"]
+
+    def test_match_rebuilds_gnome_shells_scales_after_setting_the_levels(self):
+        # GNOME Shell keeps each panel's ratio to the brightest one and
+        # recomputes it only on monitors-changed, so a match by SetBacklight
+        # alone was undone by the next key press (user reports 2026-12-07,
+        # 2026-12-12). The re-apply comes after both levels are set.
+        reapplied = []
+        sets = self.run_brightness("match", rebound=False, reapplied=reapplied)
+        self.assertEqual(sets, [(3, TOP, 160), (3, BOTTOM, 102)])
+        self.assertEqual(reapplied, [2])
+
+    def test_up_and_down_do_not_reapply(self):
+        reapplied = []
+        self.run_brightness("up", rebound=False, reapplied=reapplied)
+        self.assertEqual(reapplied, [])
 
     def test_check_leaves_a_correctly_bound_panel_alone(self):
         self.assertEqual(self.run_brightness("check", rebound=False), [])

@@ -107,6 +107,10 @@ RETRY_SECONDS = 5
 # the slider tied to the top panel, and that MonitorsChanged must not start the
 # next check.
 BACKLIGHT_RECHECK_SECONDS = 10
+# `brightness match|check` after the bottom panel comes on: how long to let the
+# layout settle first, and how many more tries a second apart before giving up.
+MATCH_DELAY_SECONDS = 2
+MATCH_RETRIES = 3
 # How long the layout has to hold still before it counts as the user's choice.
 # Long enough to coalesce a dock transition (which applies twice) and GNOME
 # Settings' preview-then-confirm, short enough that closing the lid and
@@ -233,13 +237,21 @@ class Watcher:
         the level is stale and `brightness check` matches it as well.
         """
         verb = "match" if match else "check"
-        script = f'"$0" brightness {verb} || {{ sleep 1; "$0" brightness {verb}; }}'
+        # A moment's wait first: the panel coming on is usually one step of
+        # several (a restore after resume, the dock rule), and a match that
+        # lands mid-way fails on a stale serial. Two failures used to fall
+        # through to the sysfs copy (a user's journal, 2026-12-12: "synced
+        # intel_backlight (90%)" right after each resume), which GNOME Shell
+        # never hears of. stderr goes to the journal so a failure says why.
+        try_once = f'"$0" brightness {verb}'
+        script = f'sleep {MATCH_DELAY_SECONDS}; ' + " || ".join(
+            [try_once] + [f"{{ sleep 1; {try_once}; }}"] * MATCH_RETRIES)
         if match:
             script += ' || "$0" sync-backlight'
         try:
             self._children.append(subprocess.Popen(
                 ["sh", "-c", script, DUO], stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL, start_new_session=True))
+                start_new_session=True))
             log("bottom panel enabled — matching its backlight to the top panel"
                 if match else "bottom panel lit — checking its brightness slider")
         except OSError as e:
@@ -258,6 +270,7 @@ class Watcher:
         """
         recheck, self._recheck_backlight = self._recheck_backlight, False
         if lit and self._bottom_lit is not True:
+            self._last_recheck = time.monotonic()  # its own re-apply is not a reason
             self.sync_bottom_backlight(match=self._bottom_lit is False)
         elif lit and recheck:
             # Still lit, but Mutter binds every panel's backlight again on each

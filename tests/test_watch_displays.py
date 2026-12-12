@@ -101,6 +101,9 @@ class ProxyResubscribeTest(unittest.TestCase):
             w.note_bottom_panel(True)                     # login: check
             w.note_bottom_panel(True)                     # a poll: nothing
             w.on_monitors_changed(None, None, "MonitorsChanged", None)
+            w.note_bottom_panel(True)                     # the check's own re-apply: quiet
+            clock[0] += watch_displays.BACKLIGHT_RECHECK_SECONDS
+            w.on_monitors_changed(None, None, "MonitorsChanged", None)
             w.note_bottom_panel(True)                     # recheck
             clock[0] += 1
             w.on_monitors_changed(None, None, "MonitorsChanged", None)
@@ -128,6 +131,11 @@ class ProxyResubscribeTest(unittest.TestCase):
         self.assertNotIn("sync-backlight", scripts[0])
         self.assertIn("brightness match", scripts[1])
         self.assertIn("sync-backlight", scripts[1])
+        # Settle first, then several tries before the sysfs copy, which GNOME
+        # Shell never hears of (a user's journal, 2026-12-12).
+        self.assertTrue(scripts[1].startswith(f"sleep {watch_displays.MATCH_DELAY_SECONDS};"))
+        self.assertEqual(scripts[1].count("brightness match"),
+                         1 + watch_displays.MATCH_RETRIES)
 
     def test_touch_is_pinned_once_per_start_and_never_by_once(self):
         # GNOME's own guess puts both touchscreens on the top panel; the daemon
