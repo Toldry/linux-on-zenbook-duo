@@ -1,7 +1,16 @@
 name: update-flake-lock
 
 # Keeps flake.lock (nixpkgs + home-manager) from going stale. Weekly, or by
-# hand; opens a PR so CI reviews the bump before anything lands.
+# hand. The bump is committed straight to main, as every other change in this
+# repository is, but only after the checks the ci "nix" job runs have passed
+# on it here: a push made with GITHUB_TOKEN starts no workflow, so ci never
+# sees this commit, and this job is the only gate it gets. flake.lock feeds
+# nothing but the nix job, so those checks are the whole of what it can break.
+#
+# It used to open a pull request instead (DeterminateSystems/update-flake-lock).
+# That failed every run with "GitHub Actions is not permitted to create or
+# approve pull requests", and a PR opened with GITHUB_TOKEN would not have
+# started ci either.
 on:
   schedule:
     - cron: "0 5 * * 1"
@@ -9,23 +18,52 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
+
+# Never two bumps racing each other to main.
+concurrency:
+  group: update-flake-lock
+  cancel-in-progress: false
 
 jobs:
   lockfile:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          ref: main
       - uses: cachix/install-nix-action@v31
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
-      # Pinned to a commit SHA, not @main: this runs unattended with write
-      # permissions, so a floating ref would execute whatever landed upstream.
-      - uses: DeterminateSystems/update-flake-lock@834c491b2ece4de0bbd00d85214bb5e83b4da5c6  # v28
-        with:
-          pr-title: "chore(flake): update flake.lock"
-          commit-msg: "chore(flake): update flake.lock"
-          pr-labels: |
-            dependencies
-            automated
+      - name: nix flake update, committed with the list of changed inputs
+        id: update
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          before="$(git rev-parse HEAD)"
+          nix flake update --commit-lock-file \
+            --option commit-lock-file-summary "chore(flake): update flake.lock"
+          if [ "$(git rev-parse HEAD)" = "$before" ]; then
+            echo "::notice::every input is already at its latest revision"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git log -1 --format=%B
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      # The same two steps as the ci nix job; keep them in step with it.
+      - name: build the package and evaluate the home-manager module
+        if: steps.update.outputs.changed == 'true'
+        run: nix flake check --print-build-logs
+      - name: the packaged CLI runs
+        if: steps.update.outputs.changed == 'true'
+        run: nix run . -- version
+      - name: push to main
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          # main may have moved while the checks ran (a release commit, say).
+          # flake.lock is only ever written by this job, so a rebase is clean.
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((attempt * 10))
+          done
+          exit 1
